@@ -1,0 +1,41 @@
+# Django Core
+Django==4.2.9
+djangorestframework==3.14.0
+django-filter==23.5
+django-cors-headers==4.3.1
+djangorestframework-simplejwt==5.3.1
+
+# Database
+psycopg2-binary==2.9.9
+
+# Cache
+redis==5.0.1
+django-redis==5.4.0
+
+# Web Server
+gunicorn==21.2.0
+
+# Utilities
+python-decouple==3.8
+Pillow==10.2.0
+python-dateutil==2.8.2
+
+# Testing
+pytest==7.4.4
+pytest-django==4.7.0
+factory-boy==3.3.0
+
+# Code Quality
+flake8==7.0.0
+black==23.12.1
+
+# Celery (Optional for async tasks)
+celery==5.3.6
+celery[redis]
+
+# API Documentation
+drf-spectacular==0.27.0
+
+# Excel Export
+openpyxl==3.1.2
+xlsxwriter==3.1.9

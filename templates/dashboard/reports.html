@@ -1,0 +1,382 @@
+{% extends 'base.html' %}
+
+{% block title %}Reports - Melcom SIMS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2>Reports</h2>
+            <p class="text-muted">Generate and view various business reports</p>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Sales Report -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="fas fa-chart-line text-primary"></i> Sales Report
+                    </h5>
+                    <p class="card-text">View detailed sales reports by date, branch, or product.</p>
+                    <form id="salesReportForm">
+                        <div class="mb-3">
+                            <label class="form-label">Date Range</label>
+                            <input type="date" class="form-control mb-2" id="salesStartDate" required>
+                            <input type="date" class="form-control" id="salesEndDate" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Generate Report</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Inventory Report -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="fas fa-boxes text-success"></i> Inventory Report
+                    </h5>
+                    <p class="card-text">Current stock levels across all branches.</p>
+                    <form id="inventoryReportForm">
+                        <div class="mb-3">
+                            <label class="form-label">Branch</label>
+                            <select class="form-select" id="inventoryBranch">
+                                <option value="">All Branches</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-success">Generate Report</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Product Performance -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="fas fa-star text-warning"></i> Product Performance
+                    </h5>
+                    <p class="card-text">Top selling and slow-moving products.</p>
+                    <form id="productPerformanceForm">
+                        <div class="mb-3">
+                            <label class="form-label">Period</label>
+                            <select class="form-select" id="performancePeriod">
+                                <option value="7">Last 7 Days</option>
+                                <option value="30">Last 30 Days</option>
+                                <option value="90">Last 90 Days</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-warning">Generate Report</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stock Movement Report -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="fas fa-exchange-alt text-info"></i> Stock Movement
+                    </h5>
+                    <p class="card-text">Track stock transfers and adjustments.</p>
+                    <form id="stockMovementForm">
+                        <div class="mb-3">
+                            <label class="form-label">Date Range</label>
+                            <input type="date" class="form-control mb-2" id="movementStartDate" required>
+                            <input type="date" class="form-control" id="movementEndDate" required>
+                        </div>
+                        <button type="submit" class="btn btn-info">Generate Report</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cashier Performance -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="fas fa-user-check text-danger"></i> Cashier Performance
+                    </h5>
+                    <p class="card-text">Cashier sales performance and metrics.</p>
+                    <form id="cashierPerformanceForm">
+                        <div class="mb-3">
+                            <label class="form-label">Date Range</label>
+                            <input type="date" class="form-control mb-2" id="cashierStartDate" required>
+                            <input type="date" class="form-control" id="cashierEndDate" required>
+                        </div>
+                        <button type="submit" class="btn btn-danger">Generate Report</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Export Options -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="fas fa-download text-secondary"></i> Export Data
+                    </h5>
+                    <p class="card-text">Export reports in various formats.</p>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-secondary" onclick="exportReport('pdf')">
+                            <i class="fas fa-file-pdf"></i> Export as PDF
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="exportReport('excel')">
+                            <i class="fas fa-file-excel"></i> Export as Excel
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="exportReport('csv')">
+                            <i class="fas fa-file-csv"></i> Export as CSV
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report Results Section -->
+    <div class="row mt-4" id="reportResultsSection" style="display: none;">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Report Results</h5>
+                </div>
+                <div class="card-body">
+                    <div id="reportResults">
+                        <!-- Report data will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const API_BASE_URL = '/api';
+
+// Load branches for dropdown
+async function loadBranches() {
+    try {
+        const response = await axios.get(`${API_BASE_URL}/inventory/branches/`);
+        const branchSelect = document.getElementById('inventoryBranch');
+        response.data.forEach(branch => {
+            const option = document.createElement('option');
+            option.value = branch.id;
+            option.textContent = `${branch.name} (${branch.code})`;
+            branchSelect.appendChild(option);
+        });
+    } catch (error) {
+        console.error('Error loading branches:', error);
+    }
+}
+
+// Sales Report
+document.getElementById('salesReportForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const startDate = document.getElementById('salesStartDate').value;
+    const endDate = document.getElementById('salesEndDate').value;
+    
+    try {
+        const response = await axios.get(`${API_BASE_URL}/reports/sales/`, {
+            params: { start_date: startDate, end_date: endDate }
+        });
+        displayReportResults('Sales Report', response.data);
+    } catch (error) {
+        alert('Error generating sales report: ' + error.message);
+    }
+});
+
+// Inventory Report
+document.getElementById('inventoryReportForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const branchId = document.getElementById('inventoryBranch').value;
+    
+    try {
+        const params = branchId ? { branch: branchId } : {};
+        const response = await axios.get(`${API_BASE_URL}/reports/inventory/`, { params });
+        displayReportResults('Inventory Report', response.data);
+    } catch (error) {
+        alert('Error generating inventory report: ' + error.message);
+    }
+});
+
+// Product Performance Report
+document.getElementById('productPerformanceForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const period = document.getElementById('performancePeriod').value;
+    
+    try {
+        const response = await axios.get(`${API_BASE_URL}/reports/product-performance/`, {
+            params: { days: period }
+        });
+        displayReportResults('Product Performance Report', response.data);
+    } catch (error) {
+        alert('Error generating product performance report: ' + error.message);
+    }
+});
+
+// Stock Movement Report
+document.getElementById('stockMovementForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const startDate = document.getElementById('movementStartDate').value;
+    const endDate = document.getElementById('movementEndDate').value;
+    
+    try {
+        const response = await axios.get(`${API_BASE_URL}/reports/stock-movement/`, {
+            params: { start_date: startDate, end_date: endDate }
+        });
+        displayReportResults('Stock Movement Report', response.data);
+    } catch (error) {
+        alert('Error generating stock movement report: ' + error.message);
+    }
+});
+
+// Cashier Performance Report
+document.getElementById('cashierPerformanceForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const startDate = document.getElementById('cashierStartDate').value;
+    const endDate = document.getElementById('cashierEndDate').value;
+    
+    try {
+        const response = await axios.get(`${API_BASE_URL}/reports/cashier-performance/`, {
+            params: { start_date: startDate, end_date: endDate }
+        });
+        displayReportResults('Cashier Performance Report', response.data);
+    } catch (error) {
+        alert('Error generating cashier performance report: ' + error.message);
+    }
+});
+
+// Display report results
+function displayReportResults(title, data) {
+    const resultsSection = document.getElementById('reportResultsSection');
+    const resultsDiv = document.getElementById('reportResults');
+    
+    let html = `<h5 class="mb-3">${title}</h5>`;
+    
+    // Handle array data
+    if (Array.isArray(data)) {
+        if (data.length === 0) {
+            html += '<div class="alert alert-info">No data found for the selected criteria.</div>';
+        } else {
+            html += '<div class="table-responsive"><table class="table table-striped table-hover">';
+            
+            // Generate table headers from first object
+            const headers = Object.keys(data[0]);
+            html += '<thead><tr>';
+            headers.forEach(header => {
+                html += `<th>${header.replace(/_/g, ' ').toUpperCase()}</th>`;
+            });
+            html += '</tr></thead>';
+            
+            // Generate table rows
+            html += '<tbody>';
+            data.forEach(row => {
+                html += '<tr>';
+                headers.forEach(header => {
+                    let value = row[header];
+                    // Format numbers with currency if they look like amounts
+                    if (typeof value === 'number' && header.toLowerCase().includes('amount')) {
+                        value = 'GH₵ ' + value.toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,');
+                    } else if (typeof value === 'number') {
+                        value = value.toFixed(2);
+                    } else if (value === null || value === undefined) {
+                        value = '-';
+                    }
+                    html += `<td>${value}</td>`;
+                });
+                html += '</tr>';
+            });
+            html += '</tbody></table></div>';
+        }
+    } 
+    // Handle object data with summary statistics
+    else if (typeof data === 'object' && data !== null) {
+        html += '<div class="row">';
+        
+        // Display key metrics as cards
+        for (const [key, value] of Object.entries(data)) {
+            if (typeof value === 'number') {
+                const formattedValue = key.toLowerCase().includes('amount') || key.toLowerCase().includes('total') || key.toLowerCase().includes('revenue')
+                    ? 'GH₵ ' + value.toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,')
+                    : value.toFixed(0);
+                
+                html += `
+                    <div class="col-md-4 mb-3">
+                        <div class="card">
+                            <div class="card-body">
+                                <h6 class="text-muted">${key.replace(/_/g, ' ').toUpperCase()}</h6>
+                                <h3 class="mb-0">${formattedValue}</h3>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (Array.isArray(value)) {
+                // If there's an array inside, display it as a table
+                html += '</div><h6 class="mt-3">' + key.replace(/_/g, ' ').toUpperCase() + '</h6>';
+                html += '<div class="table-responsive"><table class="table table-sm table-striped">';
+                
+                if (value.length > 0 && typeof value[0] === 'object') {
+                    const headers = Object.keys(value[0]);
+                    html += '<thead><tr>';
+                    headers.forEach(header => {
+                        html += `<th>${header.replace(/_/g, ' ').toUpperCase()}</th>`;
+                    });
+                    html += '</tr></thead><tbody>';
+                    
+                    value.forEach(row => {
+                        html += '<tr>';
+                        headers.forEach(header => {
+                            let cellValue = row[header];
+                            if (typeof cellValue === 'number' && header.toLowerCase().includes('amount')) {
+                                cellValue = 'GH₵ ' + cellValue.toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,');
+                            } else if (typeof cellValue === 'number') {
+                                cellValue = cellValue.toFixed(2);
+                            }
+                            html += `<td>${cellValue ?? '-'}</td>`;
+                        });
+                        html += '</tr>';
+                    });
+                    html += '</tbody>';
+                }
+                html += '</table></div><div class="row">';
+            } else {
+                html += `
+                    <div class="col-md-4 mb-3">
+                        <div class="card">
+                            <div class="card-body">
+                                <h6 class="text-muted">${key.replace(/_/g, ' ').toUpperCase()}</h6>
+                                <p class="mb-0">${value ?? '-'}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+        html += '</div>';
+    } else {
+        html += '<div class="alert alert-warning">No data available.</div>';
+    }
+    
+    resultsDiv.innerHTML = html;
+    resultsSection.style.display = 'block';
+    resultsSection.scrollIntoView({ behavior: 'smooth' });
+}
+
+// Export functionality
+function exportReport(format) {
+    alert(`Export to ${format.toUpperCase()} functionality coming soon!`);
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', () => {
+    loadBranches();
+});
+</script>
+{% endblock %}

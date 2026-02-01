@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Melcom SIMS{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="fas fa-tachometer-alt"></i> Dashboard</h1>
+    <div>
+        <span class="badge bg-secondary">{{ user.get_role_display }}</span>
+        <span class="badge bg-primary">{{ user.branch.name|default:"No Branch" }}</span>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row">
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <p class="text-muted mb-1">Today's Sales</p>
+                    <h3 id="todaySales">GHS 0.00</h3>
+                    <small class="text-success" id="salesChange">+0%</small>
+                </div>
+                <i class="fas fa-dollar-sign icon text-success"></i>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <p class="text-muted mb-1">Transactions</p>
+                    <h3 id="todayTransactions">0</h3>
+                    <small class="text-muted">Today</small>
+                </div>
+                <i class="fas fa-receipt icon text-primary"></i>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <p class="text-muted mb-1">Low Stock Items</p>
+                    <h3 id="lowStockCount" class="text-warning">0</h3>
+                    <small class="text-muted">Needs attention</small>
+                </div>
+                <i class="fas fa-exclamation-triangle icon text-warning"></i>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <p class="text-muted mb-1">Inventory Value</p>
+                    <h3 id="inventoryValue">GHS 0.00</h3>
+                    <small class="text-muted">Total</small>
+                </div>
+                <i class="fas fa-boxes icon text-info"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts and Tables -->
+<div class="row mt-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-chart-line"></i> Sales Trend (Last 7 Days)
+            </div>
+            <div class="card-body">
+                <canvas id="salesChart" height="80"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-star"></i> Top Products
+            </div>
+            <div class="card-body">
+                <div id="topProducts">
+                    <p class="text-center text-muted">Loading...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Alerts -->
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-bell"></i> Inventory Alerts
+            </div>
+            <div class="card-body">
+                <div id="inventoryAlerts">
+                    <p class="text-center text-muted">Loading alerts...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+<script>
+    // Load dashboard data
+    async function loadDashboardData() {
+        try {
+            const response = await axios.get(`${API_BASE_URL}/dashboard/overview/`);
+            const data = response.data;
+            
+            // Update stats
+            document.getElementById('todaySales').textContent = `GHS ${data.today.sales.toFixed(2)}`;
+            document.getElementById('todayTransactions').textContent = data.today.transactions;
+            document.getElementById('salesChange').textContent = `${data.today.vs_yesterday.toFixed(1)}%`;
+            document.getElementById('lowStockCount').textContent = data.inventory.low_stock_items;
+            document.getElementById('inventoryValue').textContent = `GHS ${data.inventory.total_value.toFixed(2)}`;
+            
+            // Display top products
+            const topProductsHtml = data.top_products.map(p => `
+                <div class="d-flex justify-content-between mb-2">
+                    <span>${p.product__name}</span>
+                    <span class="badge bg-primary">${p.total_quantity}</span>
+                </div>
+            `).join('');
+            document.getElementById('topProducts').innerHTML = topProductsHtml || '<p class="text-muted">No data</p>';
+            
+        } catch (error) {
+            console.error('Error loading dashboard data:', error);
+        }
+    }
+    
+    // Load sales chart
+    async function loadSalesChart() {
+        try {
+            const response = await axios.get(`${API_BASE_URL}/dashboard/sales-chart/?days=7`);
+            const data = response.data;
+            
+            const ctx = document.getElementById('salesChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.map(d => d.date),
+                    datasets: [{
+                        label: 'Sales (GHS)',
+                        data: data.map(d => d.sales),
+                        borderColor: '#e31e24',
+                        backgroundColor: 'rgba(227, 30, 36, 0.1)',
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    }
+                }
+            });
+        } catch (error) {
+            console.error('Error loading sales chart:', error);
+        }
+    }
+    
+    // Load inventory alerts
+    async function loadInventoryAlerts() {
+        try {
+            const response = await axios.get(`${API_BASE_URL}/dashboard/alerts/`);
+            const alerts = response.data;
+            
+            if (alerts.length === 0) {
+                document.getElementById('inventoryAlerts').innerHTML = 
+                    '<p class="text-success"><i class="fas fa-check-circle"></i> No critical alerts</p>';
+                return;
+            }
+            
+            const alertsHtml = alerts.slice(0, 5).map(alert => `
+                <div class="alert alert-${alert.severity === 'critical' ? 'danger' : 'warning'} mb-2">
+                    <strong>${alert.product}</strong> (${alert.sku}) - 
+                    Current: ${alert.current_stock} | Reorder: ${alert.reorder_level}
+                    <span class="badge bg-secondary">${alert.branch}</span>
+                </div>
+            `).join('');
+            
+            document.getElementById('inventoryAlerts').innerHTML = alertsHtml;
+            
+        } catch (error) {
+            console.error('Error loading alerts:', error);
+        }
+    }
+    
+    // Initialize dashboard
+    document.addEventListener('DOMContentLoaded', function() {
+        loadDashboardData();
+        loadSalesChart();
+        loadInventoryAlerts();
+        
+        // Refresh data every 2 minutes
+        setInterval(loadDashboardData, 120000);
+        setInterval(loadInventoryAlerts, 120000);
+    });
+</script>
+{% endblock %}

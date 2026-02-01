@@ -1,0 +1,428 @@
+{% extends 'base.html' %}
+
+{% block title %}Point of Sale - Melcom SIMS{% endblock %}
+
+{% block extra_css %}
+<style>
+    .pos-container {
+        height: calc(100vh - 100px);
+    }
+    
+    .product-search {
+        position: sticky;
+        top: 0;
+        background: white;
+        z-index: 100;
+        padding: 15px;
+        border-bottom: 2px solid #e31e24;
+    }
+    
+    .cart-container {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        height: 100%;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .cart-items {
+        max-height: 400px;
+        overflow-y: auto;
+    }
+    
+    .cart-item {
+        border-bottom: 1px solid #dee2e6;
+        padding: 10px 0;
+    }
+    
+    .cart-total {
+        background: #f8f9fa;
+        padding: 20px;
+        border-radius: 8px;
+        margin-top: 20px;
+    }
+    
+    .payment-section {
+        background: white;
+        padding: 20px;
+        border-radius: 10px;
+        margin-top: 20px;
+    }
+    
+    .num-pad {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 10px;
+    }
+    
+    .num-btn {
+        height: 60px;
+        font-size: 1.5rem;
+        font-weight: bold;
+    }
+    
+    .barcode-input {
+        font-size: 1.2rem;
+        padding: 15px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row pos-container">
+    <!-- Left Side - Product Search & Cart -->
+    <div class="col-md-7">
+        <div class="product-search">
+            <div class="input-group input-group-lg">
+                <span class="input-group-text"><i class="fas fa-barcode"></i></span>
+                <input type="text" class="form-control barcode-input" id="barcodeInput" 
+                       placeholder="Scan or enter barcode (e.g., 8806090123479)" autofocus>
+                <button class="btn btn-primary" onclick="searchProduct()">
+                    <i class="fas fa-search"></i> Search
+                </button>
+            </div>
+            <div class="mt-2">
+                <small class="text-muted">Quick select:</small>
+                <select class="form-select form-select-sm mt-1" id="quickProduct" onchange="selectQuickProduct()">
+                    <option value="">-- Select a product --</option>
+                    <option value="8806090123479">2-Seater Sofa Grey Fabric</option>
+                    <option value="8806090123478">3-Seater Sofa Brown Leather</option>
+                    <option value="8806090123473">Binatone Blender 800W</option>
+                    <option value="8806090123475">Binatone Standing Fan 16"</option>
+                    <option value="8806090123456">Samsung 55" 4K Smart TV</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="cart-container mt-3">
+            <h4><i class="fas fa-shopping-cart"></i> Cart Items</h4>
+            <div class="cart-items" id="cartItems">
+                <p class="text-center text-muted">Cart is empty. Scan items to add.</p>
+            </div>
+            
+            <div class="cart-total">
+                <div class="d-flex justify-content-between mb-2">
+                    <strong>Subtotal:</strong>
+                    <span id="subtotal">GHS 0.00</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <strong>Tax:</strong>
+                    <span id="tax">GHS 0.00</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <strong>Discount:</strong>
+                    <span id="discount">GHS 0.00</span>
+                </div>
+                <hr>
+                <div class="d-flex justify-content-between">
+                    <h4><strong>Total:</strong></h4>
+                    <h4 class="text-danger" id="total">GHS 0.00</h4>
+                </div>
+            </div>
+            
+            <div class="d-grid gap-2 mt-3">
+                <button class="btn btn-success btn-lg" onclick="proceedToPayment()" id="checkoutBtn" disabled>
+                    <i class="fas fa-cash-register"></i> Proceed to Payment
+                </button>
+                <button class="btn btn-outline-danger" onclick="clearCart()">
+                    <i class="fas fa-trash"></i> Clear Cart
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Right Side - Payment -->
+    <div class="col-md-5">
+        <div class="payment-section">
+            <h4><i class="fas fa-money-bill-wave"></i> Payment</h4>
+            
+            <div class="mb-3">
+                <label class="form-label">Payment Method</label>
+                <select class="form-select" id="paymentMethod">
+                    <option value="CASH">Cash</option>
+                    <option value="CARD">Card</option>
+                    <option value="MOBILE_MONEY">Mobile Money</option>
+                    <option value="BANK_TRANSFER">Bank Transfer</option>
+                </select>
+            </div>
+            
+            <div class="mb-3">
+                <label class="form-label">Amount Paid</label>
+                <input type="number" class="form-control form-control-lg" id="amountPaid" 
+                       placeholder="0.00" step="0.01">
+            </div>
+            
+            <div class="num-pad">
+                <button class="btn btn-outline-primary num-btn" onclick="addDigit('1')">1</button>
+                <button class="btn btn-outline-primary num-btn" onclick="addDigit('2')">2</button>
+                <button class="btn btn-outline-primary num-btn" onclick="addDigit('3')">3</button>
+                <button class="btn btn-outline-primary num-btn" onclick="addDigit('4')">4</button>
+                <button class="btn btn-outline-primary num-btn" onclick="addDigit('5')">5</button>
+                <button class="btn btn-outline-primary num-btn" onclick="addDigit('6')">6</button>
+                <button class="btn btn-outline-primary num-btn" onclick="addDigit('7')">7</button>
+                <button class="btn btn-outline-primary num-btn" onclick="addDigit('8')">8</button>
+                <button class="btn btn-outline-primary num-btn" onclick="addDigit('9')">9</button>
+                <button class="btn btn-outline-secondary num-btn" onclick="addDigit('.')">.</button>
+                <button class="btn btn-outline-primary num-btn" onclick="addDigit('0')">0</button>
+                <button class="btn btn-outline-danger num-btn" onclick="clearAmount()">C</button>
+            </div>
+            
+            <div class="alert alert-info mt-3" id="changeDisplay" style="display: none;">
+                <strong>Change:</strong> <span id="changeAmount">GHS 0.00</span>
+            </div>
+            
+            <div class="d-grid gap-2 mt-3">
+                <button class="btn btn-success btn-lg" onclick="completeSale()" id="completeSaleBtn">
+                    <i class="fas fa-check-circle"></i> Complete Sale
+                </button>
+            </div>
+        </div>
+        
+        <div class="mt-3">
+            <div class="card">
+                <div class="card-body">
+                    <h6>Customer Details (Optional)</h6>
+                    <input type="text" class="form-control mb-2" id="customerName" placeholder="Customer Name">
+                    <input type="text" class="form-control" id="customerPhone" placeholder="Phone Number">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let cart = [];
+    let cartTotal = 0;
+    
+    // Handle barcode input
+    document.getElementById('barcodeInput').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            searchProduct();
+        }
+    });
+    
+    // Search product by barcode
+    async function searchProduct() {
+        const barcode = document.getElementById('barcodeInput').value.trim();
+        if (!barcode) return;
+        
+        try {
+            const response = await axios.get(`${API_BASE_URL}/inventory/products/search_by_barcode/?barcode=${barcode}`);
+            const product = response.data;
+            addToCart(product);
+            document.getElementById('barcodeInput').value = '';
+            document.getElementById('quickProduct').value = '';
+        } catch (error) {
+            if (error.response && error.response.status === 404) {
+                alert(`Product with barcode "${barcode}" not found!\n\nTry one of these valid barcodes:\n- 8806090123479 (Sofa)\n- 8806090123473 (Blender)\n- 8806090123456 (Samsung TV)`);
+            } else {
+                alert('Error searching product: ' + (error.response?.data?.error || error.message));
+            }
+            console.error('Error:', error);
+        }
+    }
+    
+    // Quick product selector
+    function selectQuickProduct() {
+        const barcode = document.getElementById('quickProduct').value;
+        if (barcode) {
+            document.getElementById('barcodeInput').value = barcode;
+            searchProduct();
+        }
+    }
+    
+    // Add product to cart
+    function addToCart(product) {
+        const existingItem = cart.find(item => item.id === product.id);
+        
+        if (existingItem) {
+            existingItem.quantity += 1;
+        } else {
+            cart.push({
+                id: product.id,
+                sku: product.sku,
+                name: product.name,
+                price: parseFloat(product.unit_price),
+                quantity: 1
+            });
+        }
+        
+        updateCartDisplay();
+    }
+    
+    // Update cart display
+    function updateCartDisplay() {
+        const cartItemsDiv = document.getElementById('cartItems');
+        
+        if (cart.length === 0) {
+            cartItemsDiv.innerHTML = '<p class="text-center text-muted">Cart is empty. Scan items to add.</p>';
+            document.getElementById('checkoutBtn').disabled = true;
+            return;
+        }
+        
+        let html = '';
+        let subtotal = 0;
+        
+        cart.forEach((item, index) => {
+            const itemTotal = item.price * item.quantity;
+            subtotal += itemTotal;
+            
+            html += `
+                <div class="cart-item">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>${item.name}</strong><br>
+                            <small class="text-muted">${item.sku}</small>
+                        </div>
+                        <button class="btn btn-sm btn-danger" onclick="removeFromCart(${index})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mt-2">
+                        <div class="btn-group">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="updateQuantity(${index}, -1)">-</button>
+                            <span class="btn btn-sm btn-outline-secondary">${item.quantity}</span>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="updateQuantity(${index}, 1)">+</button>
+                        </div>
+                        <span><strong>GHS ${itemTotal.toFixed(2)}</strong></span>
+                    </div>
+                </div>
+            `;
+        });
+        
+        cartItemsDiv.innerHTML = html;
+        
+        // Update totals
+        const tax = subtotal * 0.0;  // No tax for now
+        const discount = 0;
+        cartTotal = subtotal + tax - discount;
+        
+        document.getElementById('subtotal').textContent = `GHS ${subtotal.toFixed(2)}`;
+        document.getElementById('tax').textContent = `GHS ${tax.toFixed(2)}`;
+        document.getElementById('discount').textContent = `GHS ${discount.toFixed(2)}`;
+        document.getElementById('total').textContent = `GHS ${cartTotal.toFixed(2)}`;
+        
+        document.getElementById('checkoutBtn').disabled = false;
+    }
+    
+    // Remove item from cart
+    function removeFromCart(index) {
+        cart.splice(index, 1);
+        updateCartDisplay();
+    }
+    
+    // Update quantity
+    function updateQuantity(index, change) {
+        cart[index].quantity += change;
+        if (cart[index].quantity <= 0) {
+            removeFromCart(index);
+        } else {
+            updateCartDisplay();
+        }
+    }
+    
+    // Clear cart
+    function clearCart() {
+        if (confirm('Clear all items from cart?')) {
+            cart = [];
+            updateCartDisplay();
+        }
+    }
+    
+    // Numpad functions
+    function addDigit(digit) {
+        const input = document.getElementById('amountPaid');
+        input.value += digit;
+        calculateChange();
+    }
+    
+    function clearAmount() {
+        document.getElementById('amountPaid').value = '';
+        document.getElementById('changeDisplay').style.display = 'none';
+    }
+    
+    function calculateChange() {
+        const paid = parseFloat(document.getElementById('amountPaid').value) || 0;
+        const change = paid - cartTotal;
+        
+        if (change >= 0) {
+            document.getElementById('changeAmount').textContent = `GHS ${change.toFixed(2)}`;
+            document.getElementById('changeDisplay').style.display = 'block';
+        } else {
+            document.getElementById('changeDisplay').style.display = 'none';
+        }
+    }
+    
+    document.getElementById('amountPaid').addEventListener('input', calculateChange);
+    
+    // Proceed to payment
+    function proceedToPayment() {
+        document.getElementById('amountPaid').value = cartTotal.toFixed(2);
+        calculateChange();
+        document.getElementById('amountPaid').focus();
+    }
+    
+    // Complete sale
+    async function completeSale() {
+        const amountPaid = parseFloat(document.getElementById('amountPaid').value) || 0;
+        
+        if (amountPaid < cartTotal) {
+            alert('Insufficient amount paid!');
+            return;
+        }
+        
+        // Get branch ID safely
+        const branchId = {% if user.branch %}{{ user.branch.id }}{% else %}null{% endif %};
+        const userId = {{ user.id }};
+        
+        if (!branchId) {
+            alert('Error: User is not assigned to any branch. Please contact administrator.');
+            return;
+        }
+        
+        const saleData = {
+            receipt_number: `RCP-${Date.now()}`,
+            branch: branchId,
+            cashier: userId,
+            customer_name: document.getElementById('customerName').value,
+            customer_phone: document.getElementById('customerPhone').value,
+            tax_amount: 0,
+            discount_amount: 0,
+            amount_paid: amountPaid,
+            payment_method: document.getElementById('paymentMethod').value,
+            payment_reference: '',
+            notes: '',
+            items: cart.map(item => ({
+                product: item.id,
+                quantity: item.quantity,
+                unit_price: item.price,
+                discount_percent: 0
+            }))
+        };
+        
+        try {
+            const response = await axios.post(`${API_BASE_URL}/sales/transactions/`, saleData);
+            alert('Sale completed successfully!');
+            
+            // Print receipt (placeholder)
+            console.log('Print receipt:', response.data);
+            
+            // Clear cart and form
+            cart = [];
+            updateCartDisplay();
+            document.getElementById('amountPaid').value = '';
+            document.getElementById('customerName').value = '';
+            document.getElementById('customerPhone').value = '';
+            document.getElementById('changeDisplay').style.display = 'none';
+            document.getElementById('barcodeInput').focus();
+            
+        } catch (error) {
+            alert('Error processing sale: ' + (error.response?.data?.detail || error.message));
+            console.error('Error:', error);
+        }
+    }
+</script>
+{% endblock %}

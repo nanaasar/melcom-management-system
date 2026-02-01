@@ -1,0 +1,805 @@
+{% extends 'base.html' %}
+
+{% block title %}Inventory Management - Melcom SIMS{% endblock %}
+
+{% block content %}
+<h1><i class="fas fa-boxes"></i> Inventory Management</h1>
+
+<ul class="nav nav-tabs mt-4" role="tablist">
+    <li class="nav-item">
+        <a class="nav-link active" data-bs-toggle="tab" href="#stockLevels">Stock Levels</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" data-bs-toggle="tab" href="#receiveStock">Receive Stock</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" data-bs-toggle="tab" href="#adjustments">Adjustments</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" data-bs-toggle="tab" href="#transfers">Transfers</a>
+    </li>
+</ul>
+
+<div class="tab-content mt-3">
+    <!-- Stock Levels Tab -->
+    <div id="stockLevels" class="tab-pane fade show active">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-list"></i> Current Stock Levels</span>
+                <input type="text" class="form-control w-25" id="searchStock" placeholder="Search products...">
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>SKU</th>
+                                <th>Product</th>
+                                <th>Branch</th>
+                                <th>On Hand</th>
+                                <th>Reserved</th>
+                                <th>Available</th>
+                                <th>Reorder Level</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stockTableBody">
+                            <tr>
+                                <td colspan="8" class="text-center">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Receive Stock Tab -->
+    <div id="receiveStock" class="tab-pane fade">
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-truck"></i> Receive New Stock
+            </div>
+            <div class="card-body">
+                <form id="receiveStockForm">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Receipt Number</label>
+                                <input type="text" class="form-control" id="receiptNumber" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Supplier Name</label>
+                                <input type="text" class="form-control" id="supplierName" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Supplier Invoice</label>
+                                <input type="text" class="form-control" id="supplierInvoice" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Branch</label>
+                                <select class="form-select" id="receiveBranch" required>
+                                    <option value="">Select Branch</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <hr>
+                    <h5>Items</h5>
+                    <div id="receiveItems">
+                        <div class="row receive-item mb-2">
+                            <div class="col-md-5">
+                                <input type="text" class="form-control" placeholder="Search product by SKU or barcode">
+                            </div>
+                            <div class="col-md-2">
+                                <input type="number" class="form-control" placeholder="Quantity" min="1">
+                            </div>
+                            <div class="col-md-2">
+                                <input type="number" class="form-control" placeholder="Unit Cost" step="0.01">
+                            </div>
+                            <div class="col-md-2">
+                                <input type="text" class="form-control" placeholder="Total" readonly>
+                            </div>
+                            <div class="col-md-1">
+                                <button type="button" class="btn btn-danger" onclick="removeReceiveItem(this)">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button type="button" class="btn btn-outline-primary" onclick="addReceiveItem()">
+                        <i class="fas fa-plus"></i> Add Item
+                    </button>
+                    
+                    <hr>
+                    <div class="d-flex justify-content-between">
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-check"></i> Receive Stock
+                        </button>
+                        <div>
+                            <strong>Total Amount:</strong> <span id="receiveTotal">GHS 0.00</span>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Adjustments Tab -->
+    <div id="adjustments" class="tab-pane fade">
+        <div class="row">
+            <!-- New Adjustment Form -->
+            <div class="col-md-5">
+                <div class="card">
+                    <div class="card-header bg-warning text-dark">
+                        <i class="fas fa-edit"></i> New Stock Adjustment
+                    </div>
+                    <div class="card-body">
+                        <form id="adjustmentForm">
+                            <div class="mb-3">
+                                <label class="form-label">Product</label>
+                                <select class="form-select" id="adjustmentProduct" required>
+                                    <option value="">Select Product</option>
+                                </select>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Branch</label>
+                                <select class="form-select" id="adjustmentBranch" required disabled>
+                                    <option value="">Select product first</option>
+                                </select>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Current Stock</label>
+                                <input type="text" class="form-control" id="currentStock" readonly placeholder="0">
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Adjustment Type</label>
+                                <select class="form-select" id="adjustmentType" required>
+                                    <option value="">Select type</option>
+                                    <option value="DAMAGE">Damaged Goods</option>
+                                    <option value="THEFT">Theft/Loss</option>
+                                    <option value="RECOUNT">Physical Recount</option>
+                                    <option value="RETURN">Customer Return</option>
+                                    <option value="EXPIRED">Expired Stock</option>
+                                    <option value="OTHER">Other</option>
+                                </select>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Quantity Change</label>
+                                <input type="number" class="form-control" id="quantityChange" required 
+                                       placeholder="Use negative for decrease">
+                                <small class="text-muted">Use negative numbers for decrease (e.g., -10), positive for increase</small>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">New Stock Level</label>
+                                <input type="text" class="form-control" id="newStock" readonly placeholder="0">
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Reason</label>
+                                <textarea class="form-control" id="adjustmentReason" rows="3" required 
+                                          placeholder="Explain the reason for this adjustment..."></textarea>
+                            </div>
+                            
+                            <button type="submit" class="btn btn-warning w-100">
+                                <i class="fas fa-save"></i> Submit Adjustment
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Adjustment History -->
+            <div class="col-md-7">
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-history"></i> Adjustment History
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <select class="form-select" id="filterAdjustmentType">
+                                <option value="">All Types</option>
+                                <option value="DAMAGE">Damaged Goods</option>
+                                <option value="THEFT">Theft/Loss</option>
+                                <option value="RECOUNT">Physical Recount</option>
+                                <option value="RETURN">Customer Return</option>
+                                <option value="EXPIRED">Expired Stock</option>
+                                <option value="OTHER">Other</option>
+                            </select>
+                        </div>
+                        
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Product</th>
+                                        <th>Type</th>
+                                        <th>Change</th>
+                                        <th>Reason</th>
+                                        <th>By</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adjustmentsHistory">
+                                    <tr>
+                                        <td colspan="6" class="text-center">Loading...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Transfers Tab -->
+    <div id="transfers" class="tab-pane fade">
+        <div class="row">
+            <!-- New Transfer Form -->
+            <div class="col-md-5">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <i class="fas fa-exchange-alt"></i> Request Stock Transfer
+                    </div>
+                    <div class="card-body">
+                        <form id="transferForm">
+                            <div class="mb-3">
+                                <label class="form-label">Product</label>
+                                <select class="form-select" id="transferProduct" required>
+                                    <option value="">Select Product</option>
+                                </select>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">From Branch</label>
+                                <select class="form-select" id="fromBranch" required>
+                                    <option value="">Select source branch</option>
+                                </select>
+                                <small class="text-muted">Available: <span id="availableQty">0</span> units</small>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">To Branch</label>
+                                <select class="form-select" id="toBranch" required>
+                                    <option value="">Select destination branch</option>
+                                </select>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Quantity to Transfer</label>
+                                <input type="number" class="form-control" id="transferQuantity" min="1" required>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Notes (Optional)</label>
+                                <textarea class="form-control" id="transferNotes" rows="2" 
+                                          placeholder="Add any notes about this transfer..."></textarea>
+                            </div>
+                            
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="fas fa-paper-plane"></i> Request Transfer
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Transfer Requests -->
+            <div class="col-md-7">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-list"></i> Transfer Requests</span>
+                        <select class="form-select w-auto" id="filterTransferStatus">
+                            <option value="">All Status</option>
+                            <option value="PENDING">Pending</option>
+                            <option value="IN_TRANSIT">In Transit</option>
+                            <option value="COMPLETED">Completed</option>
+                            <option value="CANCELLED">Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Transfer #</th>
+                                        <th>Product</th>
+                                        <th>From → To</th>
+                                        <th>Qty</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="transfersList">
+                                    <tr>
+                                        <td colspan="6" class="text-center">Loading...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Inventory Management JS - v2.0
+    console.log('Inventory page JS loaded, API_BASE_URL:', API_BASE_URL);
+    
+    // Load stock levels
+    async function loadStockLevels() {
+        console.log('Loading stock levels...');
+        try {
+            const response = await axios.get(`${API_BASE_URL}/inventory/inventory/`);
+            console.log('Stock levels response:', response.data);
+            const inventory = response.data.results || response.data;
+            
+            const tbody = document.getElementById('stockTableBody');
+            if (!tbody) {
+                console.error('stockTableBody element not found!');
+                return;
+            }
+            
+            tbody.innerHTML = inventory.map(item => `
+                <tr>
+                    <td>${item.product_sku}</td>
+                    <td>${item.product_name}</td>
+                    <td>${item.branch_name}</td>
+                    <td>${item.quantity_on_hand}</td>
+                    <td>${item.quantity_reserved}</td>
+                    <td><strong>${item.available_quantity}</strong></td>
+                    <td>-</td>
+                    <td>
+                        ${item.is_below_reorder_level ? 
+                            '<span class="badge bg-warning">Low Stock</span>' : 
+                            '<span class="badge bg-success">OK</span>'}
+                    </td>
+                </tr>
+            `).join('');
+        } catch (error) {
+            console.error('Error loading inventory:', error);
+            document.getElementById('stockTableBody').innerHTML = '<tr><td colspan="8" class="text-center text-danger">Failed to load inventory data</td></tr>';
+        }
+    }
+    
+    // Load branches
+    async function loadBranches() {
+        try {
+            const response = await axios.get(`${API_BASE_URL}/inventory/branches/`);
+            const branches = response.data.results || response.data;
+            
+            const select = document.getElementById('receiveBranch');
+            select.innerHTML = '<option value="">Select Branch</option>' + 
+                branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+        } catch (error) {
+            console.error('Error loading branches:', error);
+        }
+    }
+    
+    // Load products for adjustment
+    async function loadProducts() {
+        try {
+            const response = await axios.get(`${API_BASE_URL}/inventory/products/`);
+            const products = response.data.results || response.data;
+            
+            const select = document.getElementById('adjustmentProduct');
+            select.innerHTML = '<option value="">Select Product</option>' + 
+                products.map(p => `<option value="${p.id}" data-sku="${p.sku}">${p.name} (${p.sku})</option>`).join('');
+        } catch (error) {
+            console.error('Error loading products:', error);
+        }
+    }
+    
+    // Load inventory for product
+    async function loadInventoryForProduct(productId) {
+        try {
+            const response = await axios.get(`${API_BASE_URL}/inventory/inventory/?product=${productId}`);
+            const inventory = response.data.results || response.data;
+            
+            const branchSelect = document.getElementById('adjustmentBranch');
+            branchSelect.disabled = false;
+            branchSelect.innerHTML = '<option value="">Select Branch</option>' + 
+                inventory.map(inv => `<option value="${inv.id}" data-qty="${inv.quantity_on_hand}">${inv.branch_name} (Stock: ${inv.quantity_on_hand})</option>`).join('');
+        } catch (error) {
+            console.error('Error loading inventory:', error);
+        }
+    }
+    
+    // Load adjustments history
+    async function loadAdjustments(type = '') {
+        try {
+            let url = `${API_BASE_URL}/inventory/adjustments/`;
+            if (type) url += `?adjustment_type=${type}`;
+            
+            const response = await axios.get(url);
+            const adjustments = response.data.results || response.data;
+            
+            const tbody = document.getElementById('adjustmentsHistory');
+            if (adjustments.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center">No adjustments found</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = adjustments.map(adj => `
+                <tr>
+                    <td>${new Date(adj.created_at).toLocaleDateString()}</td>
+                    <td>${adj.product_name}</td>
+                    <td><span class="badge bg-${adj.adjustment_type === 'DAMAGE' ? 'danger' : adj.adjustment_type === 'THEFT' ? 'dark' : 'info'}">${adj.adjustment_type}</span></td>
+                    <td><strong class="${adj.quantity_change > 0 ? 'text-success' : 'text-danger'}">${adj.quantity_change > 0 ? '+' : ''}${adj.quantity_change}</strong></td>
+                    <td><small>${adj.reason.substring(0, 50)}${adj.reason.length > 50 ? '...' : ''}</small></td>
+                    <td><small>${adj.adjusted_by_name || 'N/A'}</small></td>
+                </tr>
+            `).join('');
+        } catch (error) {
+            console.error('Error loading adjustments:', error);
+            document.getElementById('adjustmentsHistory').innerHTML = '<tr><td colspan="6" class="text-center text-danger">Failed to load adjustments</td></tr>';
+        }
+    }
+    
+    // Load all branches for transfers
+    async function loadAllBranches() {
+        try {
+            const response = await axios.get(`${API_BASE_URL}/inventory/branches/`);
+            const branches = response.data.results || response.data;
+            window.allBranches = branches;
+        } catch (error) {
+            console.error('Error loading branches:', error);
+        }
+    }
+    
+    // Load products for transfers
+    async function loadTransferProducts() {
+        try {
+            const response = await axios.get(`${API_BASE_URL}/inventory/products/`);
+            const products = response.data.results || response.data;
+            
+            const select = document.getElementById('transferProduct');
+            select.innerHTML = '<option value="">Select Product</option>' + 
+                products.map(p => `<option value="${p.id}">${p.name} (${p.sku})</option>`).join('');
+        } catch (error) {
+            console.error('Error loading products:', error);
+        }
+    }
+    
+    // Load branches for transfer based on product
+    async function loadBranchesForTransfer(productId) {
+        try {
+            const response = await axios.get(`${API_BASE_URL}/inventory/inventory/?product=${productId}`);
+            const inventory = response.data.results || response.data;
+            
+            const fromBranchSelect = document.getElementById('fromBranch');
+            const toBranchSelect = document.getElementById('toBranch');
+            
+            // From branch (only branches with stock)
+            fromBranchSelect.innerHTML = '<option value="">Select source branch</option>' + 
+                inventory.filter(inv => inv.quantity_on_hand > 0).map(inv => 
+                    `<option value="${inv.branch}" data-qty="${inv.quantity_on_hand}">${inv.branch_name} (Stock: ${inv.quantity_on_hand})</option>`
+                ).join('');
+            
+            // To branch (all branches)
+            if (window.allBranches) {
+                toBranchSelect.innerHTML = '<option value="">Select destination branch</option>' + 
+                    window.allBranches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+            }
+        } catch (error) {
+            console.error('Error loading branches for transfer:', error);
+        }
+    }
+    
+    // Load transfers
+    async function loadTransfers(status = '') {
+        try {
+            let url = `${API_BASE_URL}/inventory/transfers/`;
+            if (status) url += `?status=${status}`;
+            
+            const response = await axios.get(url);
+            const transfers = response.data.results || response.data;
+            
+            const tbody = document.getElementById('transfersList');
+            if (transfers.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center">No transfers found</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = transfers.map(transfer => {
+                let statusBadge = '';
+                let actions = '';
+                
+                switch(transfer.status) {
+                    case 'PENDING':
+                        statusBadge = '<span class="badge bg-warning text-dark">Pending</span>';
+                        actions = `
+                            <button class="btn btn-sm btn-success" onclick="approveTransfer(${transfer.id})" title="Approve">
+                                <i class="fas fa-check"></i>
+                            </button>
+                            <button class="btn btn-sm btn-danger" onclick="cancelTransfer(${transfer.id})" title="Cancel">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        `;
+                        break;
+                    case 'IN_TRANSIT':
+                        statusBadge = '<span class="badge bg-info">In Transit</span>';
+                        actions = '<small>In transit...</small>';
+                        break;
+                    case 'COMPLETED':
+                        statusBadge = '<span class="badge bg-success">Completed</span>';
+                        actions = '<small>' + new Date(transfer.completed_date).toLocaleDateString() + '</small>';
+                        break;
+                    case 'CANCELLED':
+                        statusBadge = '<span class="badge bg-secondary">Cancelled</span>';
+                        actions = '<small>Cancelled</small>';
+                        break;
+                }
+                
+                return `
+                    <tr>
+                        <td><small>${transfer.transfer_number}</small></td>
+                        <td>${transfer.product_name}</td>
+                        <td><small>${transfer.from_branch_name} <i class="fas fa-arrow-right"></i> ${transfer.to_branch_name}</small></td>
+                        <td><strong>${transfer.quantity}</strong></td>
+                        <td>${statusBadge}</td>
+                        <td>${actions}</td>
+                    </tr>
+                `;
+            }).join('');
+        } catch (error) {
+            console.error('Error loading transfers:', error);
+            document.getElementById('transfersList').innerHTML = '<tr><td colspan="6" class="text-center text-danger">Failed to load transfers</td></tr>';
+        }
+    }
+    
+    // Approve transfer
+    async function approveTransfer(transferId) {
+        if (!confirm('Approve this transfer? Stock will be moved between branches.')) return;
+        
+        try {
+            await axios.post(`${API_BASE_URL}/inventory/transfers/${transferId}/approve/`);
+            alert('Transfer approved and completed successfully!');
+            loadTransfers();
+            loadStockLevels();
+        } catch (error) {
+            console.error('Error approving transfer:', error);
+            alert('Failed to approve transfer: ' + (error.response?.data?.error || error.message));
+        }
+    }
+    
+    // Cancel transfer
+    async function cancelTransfer(transferId) {
+        if (!confirm('Cancel this transfer request?')) return;
+        
+        try {
+            await axios.post(`${API_BASE_URL}/inventory/transfers/${transferId}/cancel/`);
+            alert('Transfer cancelled successfully!');
+            loadTransfers();
+        } catch (error) {
+            console.error('Error cancelling transfer:', error);
+            alert('Failed to cancel transfer: ' + (error.response?.data?.error || error.message));
+        }
+    }
+    
+    // Initialize
+    document.addEventListener('DOMContentLoaded', async function() {
+        // Load data without blocking - fire all requests
+        loadStockLevels().catch(err => console.error('Failed to load stock levels:', err));
+        loadBranches().catch(err => console.error('Failed to load branches:', err));
+        loadProducts().catch(err => console.error('Failed to load products:', err));
+        loadAdjustments().catch(err => console.error('Failed to load adjustments:', err));
+        loadAllBranches().catch(err => console.error('Failed to load all branches:', err));
+        loadTransferProducts().catch(err => console.error('Failed to load transfer products:', err));
+        loadTransfers().catch(err => console.error('Failed to load transfers:', err));
+        
+        // Product change event
+        document.getElementById('adjustmentProduct').addEventListener('change', function() {
+            const productId = this.value;
+            if (productId) {
+                loadInventoryForProduct(productId);
+                document.getElementById('currentStock').value = '';
+                document.getElementById('newStock').value = '';
+            } else {
+                document.getElementById('adjustmentBranch').disabled = true;
+                document.getElementById('adjustmentBranch').innerHTML = '<option value="">Select product first</option>';
+            }
+        });
+        
+        // Transfer product change event
+        document.getElementById('transferProduct').addEventListener('change', function() {
+            const productId = this.value;
+            if (productId) {
+                loadBranchesForTransfer(productId);
+            } else {
+                document.getElementById('fromBranch').innerHTML = '<option value="">Select product first</option>';
+                document.getElementById('toBranch').innerHTML = '<option value="">Select product first</option>';
+            }
+        });
+        
+        // From branch change event
+        document.getElementById('fromBranch').addEventListener('change', function() {
+            const selectedOption = this.options[this.selectedIndex];
+            const availableQty = selectedOption.dataset.qty || 0;
+            document.getElementById('availableQty').textContent = availableQty;
+            document.getElementById('transferQuantity').max = availableQty;
+            
+            // Update To Branch options (exclude from branch)
+            const fromBranchId = this.value;
+            const toBranchSelect = document.getElementById('toBranch');
+            Array.from(toBranchSelect.options).forEach(option => {
+                if (option.value === fromBranchId) {
+                    option.disabled = true;
+                } else {
+                    option.disabled = false;
+                }
+            });
+        });
+        
+        // Branch change event
+        document.getElementById('adjustmentBranch').addEventListener('change', function() {
+            const selectedOption = this.options[this.selectedIndex];
+            const qty = selectedOption.dataset.qty || 0;
+            document.getElementById('currentStock').value = qty;
+            updateNewStock();
+        });
+        
+        // Quantity change event
+        document.getElementById('quantityChange').addEventListener('input', updateNewStock);
+        
+        // Filter adjustments
+        document.getElementById('filterAdjustmentType').addEventListener('change', function() {
+            loadAdjustments(this.value);
+        });
+        
+        // Filter transfers
+        document.getElementById('filterTransferStatus').addEventListener('change', function() {
+            loadTransfers(this.value);
+        });
+        
+        // Submit adjustment form
+        document.getElementById('adjustmentForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const inventoryId = document.getElementById('adjustmentBranch').value;
+            const adjustmentType = document.getElementById('adjustmentType').value;
+            const quantityChange = parseInt(document.getElementById('quantityChange').value);
+            const reason = document.getElementById('adjustmentReason').value;
+            
+            if (!inventoryId || !adjustmentType || !reason) {
+                alert('Please fill all required fields');
+                return;
+            }
+            
+            try {
+                const referenceNumber = 'ADJ-' + Date.now();
+                const response = await axios.post(`${API_BASE_URL}/inventory/adjustments/`, {
+                    inventory: inventoryId,
+                    adjustment_type: adjustmentType,
+                    quantity_change: quantityChange,
+                    reason: reason,
+                    reference_number: referenceNumber,
+                    adjusted_by: {{ user.id }}
+                });
+                
+                alert('Stock adjustment submitted successfully!');
+                this.reset();
+                document.getElementById('currentStock').value = '';
+                document.getElementById('newStock').value = '';
+                document.getElementById('adjustmentBranch').disabled = true;
+                loadAdjustments();
+                loadStockLevels();
+            } catch (error) {
+                console.error('Error submitting adjustment:', error);
+                alert('Failed to submit adjustment: ' + (error.response?.data?.detail || error.message));
+            }
+        });
+        
+        // Submit transfer form
+        document.getElementById('transferForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const productId = document.getElementById('transferProduct').value;
+            const fromBranchId = document.getElementById('fromBranch').value;
+            const toBranchId = document.getElementById('toBranch').value;
+            const quantity = parseInt(document.getElementById('transferQuantity').value);
+            const notes = document.getElementById('transferNotes').value;
+            
+            if (!productId || !fromBranchId || !toBranchId || !quantity) {
+                alert('Please fill all required fields');
+                return;
+            }
+            
+            if (fromBranchId === toBranchId) {
+                alert('Source and destination branches must be different');
+                return;
+            }
+            
+            const availableQty = parseInt(document.getElementById('availableQty').textContent);
+            if (quantity > availableQty) {
+                alert(`Quantity exceeds available stock (${availableQty} units)`);
+                return;
+            }
+            
+            try {
+                const transferNumber = 'TRF-' + Date.now();
+                const response = await axios.post(`${API_BASE_URL}/inventory/transfers/`, {
+                    transfer_number: transferNumber,
+                    product: productId,
+                    from_branch: fromBranchId,
+                    to_branch: toBranchId,
+                    quantity: quantity,
+                    status: 'PENDING',
+                    requested_by: {{ user.id }},
+                    notes: notes
+                });
+                
+                alert('Transfer request submitted successfully! Awaiting approval.');
+                this.reset();
+                document.getElementById('availableQty').textContent = '0';
+                loadTransfers();
+            } catch (error) {
+                console.error('Error submitting transfer:', error);
+                alert('Failed to submit transfer: ' + (error.response?.data?.detail || error.message));
+            }
+        });
+    });
+    
+    // Update new stock calculation
+    function updateNewStock() {
+        const currentStock = parseInt(document.getElementById('currentStock').value) || 0;
+        const quantityChange = parseInt(document.getElementById('quantityChange').value) || 0;
+        const newStock = currentStock + quantityChange;
+        document.getElementById('newStock').value = newStock;
+        
+        // Validate
+        if (newStock < 0) {
+            document.getElementById('newStock').classList.add('is-invalid');
+        } else {
+            document.getElementById('newStock').classList.remove('is-invalid');
+        }
+    }
+    
+    // Search functionality
+    document.getElementById('searchStock').addEventListener('input', function(e) {
+        const searchTerm = e.target.value.toLowerCase();
+        const rows = document.querySelectorAll('#stockTableBody tr');
+        
+        rows.forEach(row => {
+            const text = row.textContent.toLowerCase();
+            row.style.display = text.includes(searchTerm) ? '' : 'none';
+        });
+    });
+    
+    // Add receive item row
+    function addReceiveItem() {
+        const itemsDiv = document.getElementById('receiveItems');
+        const newItem = document.querySelector('.receive-item').cloneNode(true);
+        newItem.querySelectorAll('input').forEach(input => input.value = '');
+        itemsDiv.appendChild(newItem);
+    }
+    
+    // Remove receive item row
+    function removeReceiveItem(btn) {
+        if (document.querySelectorAll('.receive-item').length > 1) {
+            btn.closest('.receive-item').remove();
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,437 @@
+{% extends 'base.html' %}
+
+{% block title %}Products - Melcom SIMS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2><i class="fas fa-boxes"></i> Product Catalog</h2>
+            <p class="text-muted">Browse and search all products in inventory</p>
+        </div>
+    </div>
+
+    <!-- Search and Filters -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="input-group">
+                <span class="input-group-text"><i class="fas fa-search"></i></span>
+                <input type="text" class="form-control" id="searchInput" placeholder="Search by name, SKU, or barcode...">
+            </div>
+        </div>
+        <div class="col-md-3">
+            <select class="form-select" id="categoryFilter">
+                <option value="">All Categories</option>
+                <option value="Electronics">Electronics</option>
+                <option value="Home Appliances">Home Appliances</option>
+                <option value="Furniture">Furniture</option>
+                <option value="Clothing">Clothing</option>
+                <option value="Groceries">Groceries</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select class="form-select" id="stockFilter">
+                <option value="">All Stock Levels</option>
+                <option value="in-stock">In Stock</option>
+                <option value="low-stock">Low Stock</option>
+                <option value="out-of-stock">Out of Stock</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-outline-secondary w-100" id="clearFilters">
+                <i class="fas fa-times"></i> Clear Filters
+            </button>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h6 class="card-title"><i class="fas fa-box"></i> Total Products</h6>
+                    <h3 id="totalProducts">0</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <h6 class="card-title"><i class="fas fa-check-circle"></i> In Stock</h6>
+                    <h3 id="inStockCount">0</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <h6 class="card-title"><i class="fas fa-exclamation-triangle"></i> Low Stock</h6>
+                    <h3 id="lowStockCount">0</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-danger text-white">
+                <div class="card-body">
+                    <h6 class="card-title"><i class="fas fa-times-circle"></i> Out of Stock</h6>
+                    <h3 id="outOfStockCount">0</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Products Table -->
+    <div class="card">
+        <div class="card-header bg-white">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-list"></i> Product List</h5>
+                <div>
+                    <span class="badge bg-secondary" id="resultCount">0 products</span>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover" id="productsTable">
+                    <thead>
+                        <tr>
+                            <th>Image</th>
+                            <th>SKU</th>
+                            <th>Product Name</th>
+                            <th>Category</th>
+                            <th>Barcode</th>
+                            <th>Price (GH₵)</th>
+                            <th>Stock</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productsTableBody">
+                        <tr>
+                            <td colspan="9" class="text-center">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            <nav aria-label="Product pagination">
+                <ul class="pagination justify-content-center" id="pagination">
+                </ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+<!-- Product Details Modal -->
+<div class="modal fade" id="productModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-box"></i> Product Details</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="productDetails">
+                <!-- Product details will be loaded here -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .product-img {
+        width: 50px;
+        height: 50px;
+        object-fit: cover;
+        border-radius: 5px;
+        background: #f8f9fa;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        color: #6c757d;
+    }
+    
+    .badge-stock {
+        padding: 6px 12px;
+        font-size: 0.85rem;
+    }
+    
+    .table td {
+        vertical-align: middle;
+    }
+    
+    .btn-action {
+        padding: 4px 8px;
+        font-size: 0.85rem;
+    }
+</style>
+
+<script>
+let allProducts = [];
+let filteredProducts = [];
+let currentPage = 1;
+const itemsPerPage = 15;
+
+// Load products on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadProducts();
+    
+    // Event listeners
+    document.getElementById('searchInput').addEventListener('input', applyFilters);
+    document.getElementById('categoryFilter').addEventListener('change', applyFilters);
+    document.getElementById('stockFilter').addEventListener('change', applyFilters);
+    document.getElementById('clearFilters').addEventListener('click', clearFilters);
+});
+
+async function loadProducts() {
+    try {
+        const response = await fetch('/api/inventory/products/');
+        const data = await response.json();
+        allProducts = data.results || data;
+        filteredProducts = allProducts;
+        updateStats();
+        displayProducts();
+    } catch (error) {
+        console.error('Error loading products:', error);
+        showError('Failed to load products');
+    }
+}
+
+function updateStats() {
+    const total = filteredProducts.length;
+    let inStock = 0, lowStock = 0, outOfStock = 0;
+    
+    filteredProducts.forEach(product => {
+        const totalQty = product.total_stock || 0;
+        if (totalQty === 0) {
+            outOfStock++;
+        } else if (totalQty <= product.reorder_level) {
+            lowStock++;
+        } else {
+            inStock++;
+        }
+    });
+    
+    document.getElementById('totalProducts').textContent = total;
+    document.getElementById('inStockCount').textContent = inStock;
+    document.getElementById('lowStockCount').textContent = lowStock;
+    document.getElementById('outOfStockCount').textContent = outOfStock;
+}
+
+function applyFilters() {
+    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+    const category = document.getElementById('categoryFilter').value;
+    const stockFilter = document.getElementById('stockFilter').value;
+    
+    filteredProducts = allProducts.filter(product => {
+        // Search filter
+        const matchesSearch = !searchTerm || 
+            product.name.toLowerCase().includes(searchTerm) ||
+            product.sku.toLowerCase().includes(searchTerm) ||
+            product.barcode.toLowerCase().includes(searchTerm);
+        
+        // Category filter
+        const matchesCategory = !category || product.category_name === category;
+        
+        // Stock filter
+        let matchesStock = true;
+        const totalQty = product.total_stock || 0;
+        if (stockFilter === 'in-stock') {
+            matchesStock = totalQty > product.reorder_level;
+        } else if (stockFilter === 'low-stock') {
+            matchesStock = totalQty > 0 && totalQty <= product.reorder_level;
+        } else if (stockFilter === 'out-of-stock') {
+            matchesStock = totalQty === 0;
+        }
+        
+        return matchesSearch && matchesCategory && matchesStock;
+    });
+    
+    currentPage = 1;
+    updateStats();
+    displayProducts();
+}
+
+function clearFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('categoryFilter').value = '';
+    document.getElementById('stockFilter').value = '';
+    applyFilters();
+}
+
+function displayProducts() {
+    const tbody = document.getElementById('productsTableBody');
+    const start = (currentPage - 1) * itemsPerPage;
+    const end = start + itemsPerPage;
+    const pageProducts = filteredProducts.slice(start, end);
+    
+    document.getElementById('resultCount').textContent = `${filteredProducts.length} product${filteredProducts.length !== 1 ? 's' : ''}`;
+    
+    if (pageProducts.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">No products found</td></tr>';
+        document.getElementById('pagination').innerHTML = '';
+        return;
+    }
+    
+    tbody.innerHTML = pageProducts.map(product => {
+        const totalQty = product.total_stock || 0;
+        let stockBadge, statusBadge;
+        
+        if (totalQty === 0) {
+            stockBadge = '<span class="badge bg-danger badge-stock">Out of Stock</span>';
+            statusBadge = '<span class="badge bg-danger">Critical</span>';
+        } else if (totalQty <= product.reorder_level) {
+            stockBadge = '<span class="badge bg-warning text-dark badge-stock">Low Stock</span>';
+            statusBadge = '<span class="badge bg-warning text-dark">Warning</span>';
+        } else {
+            stockBadge = '<span class="badge bg-success badge-stock">In Stock</span>';
+            statusBadge = '<span class="badge bg-success">Good</span>';
+        }
+        
+        return `
+            <tr>
+                <td>
+                    <div class="product-img">
+                        <i class="fas fa-box"></i>
+                    </div>
+                </td>
+                <td><strong>${product.sku}</strong></td>
+                <td>${product.name}</td>
+                <td><span class="badge bg-info">${product.category_name}</span></td>
+                <td><small class="text-muted">${product.barcode}</small></td>
+                <td><strong>${parseFloat(product.unit_price).toFixed(2)}</strong></td>
+                <td>
+                    <strong>${totalQty}</strong> units<br>
+                    <small class="text-muted">Reorder: ${product.reorder_level}</small>
+                </td>
+                <td>${statusBadge}</td>
+                <td>
+                    <button class="btn btn-sm btn-primary btn-action" onclick="viewProduct(${product.id})">
+                        <i class="fas fa-eye"></i> View
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+    
+    renderPagination();
+}
+
+function renderPagination() {
+    const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+    const pagination = document.getElementById('pagination');
+    
+    if (totalPages <= 1) {
+        pagination.innerHTML = '';
+        return;
+    }
+    
+    let html = '';
+    
+    // Previous button
+    html += `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+        <a class="page-link" href="#" onclick="changePage(${currentPage - 1}); return false;">Previous</a>
+    </li>`;
+    
+    // Page numbers
+    for (let i = 1; i <= totalPages; i++) {
+        if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+            html += `<li class="page-item ${i === currentPage ? 'active' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${i}); return false;">${i}</a>
+            </li>`;
+        } else if (i === currentPage - 3 || i === currentPage + 3) {
+            html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+        }
+    }
+    
+    // Next button
+    html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+        <a class="page-link" href="#" onclick="changePage(${currentPage + 1}); return false;">Next</a>
+    </li>`;
+    
+    pagination.innerHTML = html;
+}
+
+function changePage(page) {
+    const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+    if (page < 1 || page > totalPages) return;
+    currentPage = page;
+    displayProducts();
+    window.scrollTo(0, 0);
+}
+
+async function viewProduct(productId) {
+    try {
+        const response = await fetch(`/api/inventory/products/${productId}/`);
+        const product = await response.json();
+        
+        const detailsHtml = `
+            <div class="row">
+                <div class="col-md-12">
+                    <h4>${product.name}</h4>
+                    <hr>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>SKU:</strong> ${product.sku}</p>
+                            <p><strong>Barcode:</strong> ${product.barcode}</p>
+                            <p><strong>Category:</strong> <span class="badge bg-info">${product.category_name}</span></p>
+                            <p><strong>Unit Price:</strong> GH₵ ${parseFloat(product.unit_price).toFixed(2)}</p>
+                            <p><strong>Cost Price:</strong> GH₵ ${parseFloat(product.cost_price).toFixed(2)}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Total Stock:</strong> ${product.total_stock || 0} units</p>
+                            <p><strong>Reorder Level:</strong> ${product.reorder_level} units</p>
+                            <p><strong>Status:</strong> ${product.is_active ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-secondary">Inactive</span>'}</p>
+                            <p><strong>Description:</strong> ${product.description || 'No description available'}</p>
+                        </div>
+                    </div>
+                    <hr>
+                    <h5>Stock by Branch</h5>
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Branch</th>
+                                <th>Quantity</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${product.inventory_set ? product.inventory_set.map(inv => `
+                                <tr>
+                                    <td>${inv.branch_name}</td>
+                                    <td>${inv.quantity_on_hand}</td>
+                                    <td>
+                                        ${inv.quantity_on_hand === 0 ? '<span class="badge bg-danger">Out</span>' :
+                                          inv.quantity_on_hand <= product.reorder_level ? '<span class="badge bg-warning text-dark">Low</span>' :
+                                          '<span class="badge bg-success">Good</span>'}
+                                    </td>
+                                </tr>
+                            `).join('') : '<tr><td colspan="3">No inventory data</td></tr>'}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+        
+        document.getElementById('productDetails').innerHTML = detailsHtml;
+        const modal = new bootstrap.Modal(document.getElementById('productModal'));
+        modal.show();
+    } catch (error) {
+        console.error('Error loading product details:', error);
+        alert('Failed to load product details');
+    }
+}
+
+function showError(message) {
+    const tbody = document.getElementById('productsTableBody');
+    tbody.innerHTML = `<tr><td colspan="9" class="text-center text-danger py-4">
+        <i class="fas fa-exclamation-circle"></i> ${message}
+    </td></tr>`;
+}
+</script>
+{% endblock %}
